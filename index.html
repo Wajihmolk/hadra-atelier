@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>صفحة خاصة</title>
+<link rel="icon" href="data:,">
+<style>
+html{background:#f8f6ef;color:#1c2f29;font-family:system-ui,-apple-system,sans-serif}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;box-sizing:border-box}
+main{width:min(420px,100%);text-align:center}
+h1{font-size:1.6rem;line-height:1.6;margin:0 0 8px}p{font-size:1.12rem;line-height:1.9;margin:0 0 16px;color:#54645b}
+label{display:block;text-align:start;font-weight:700;margin-bottom:8px;font-size:1.05rem}
+input{width:100%;box-sizing:border-box;font:1rem/1.4 ui-monospace,monospace;padding:16px;border:1px solid #9aa294;border-radius:12px;background:#fff;color:inherit;direction:ltr}
+button{width:100%;min-height:58px;margin-top:12px;border:0;border-radius:12px;background:#1f3d35;color:#fff;font:700 1.15rem/1.4 system-ui,sans-serif}
+progress{width:100%;height:8px;accent-color:#935c3f}small{color:#54645b}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1 id="t">لحظة من فضلكم</h1>
+<p id="p">نفتح الصفحة…</p>
+<progress id="b" max="100" value="3" aria-label="التحميل"></progress>
+<form id="f" hidden><label for="c">الرابط الكامل</label><input id="c" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit">افتحوا</button></form>
+<button id="r" type="button" hidden>حاولوا من جديد</button>
+</main>
+<noscript><p>تحتاج هذه الصفحة إلى تفعيل جافاسكريبت.</p></noscript>
+<script>
+(function(){ 'use strict';
+  var CLE='hadra-atelier.code', VERSION='6127a74771', dit=function(i){ return document.getElementById(i); };
+  var garde=function(x){ try{ x===null?localStorage.removeItem(CLE):localStorage.setItem(CLE,x); }catch(e){} }, lit=function(){ try{ return localStorage.getItem(CLE)||''; }catch(e){ return ''; } };
+  function etat(t,p,quoi){ dit('t').textContent=t; dit('p').textContent=p; dit('b').hidden=quoi!=='charge'; dit('f').hidden=quoi!=='code'; dit('r').hidden=quoi!=='encore'; }
+  function trouve(x){ var m=/(?:^|#)([A-Za-z0-9]{22})(?:\/([^\s]*))?\s*$/.exec(x||''); return m?{code:m[1],suite:m[2]||''}:null; }
+  async function telecharge(nom){
+    var r=await fetch(nom+'?v='+VERSION); if(!r.ok) throw new Error('reseau');
+    var total=Number(r.headers.get('content-length'))||0; if(!r.body||!r.body.getReader||!total) return new Uint8Array(await r.arrayBuffer());
+    var l=r.body.getReader(), morceaux=[], n=0; for(;;){ var x=await l.read(); if(x.done) break; morceaux.push(x.value); n+=x.value.length; dit('b').value=Math.min(96,3+93*n/total); }
+    var u=new Uint8Array(n), o=0; morceaux.forEach(function(m){ u.set(m,o); o+=m.length; }); return u;
+  }
+  async function ouvre(code){
+    etat('لحظة من فضلكم','نفتح الصفحة…','charge');
+    if(!window.crypto||!crypto.subtle||!window.TextDecoder) return etat('هذا المتصفح قديم','افتحوا الرابط في متصفح حديث، مثل كروم أو سفاري.','');
+    var gz=typeof DecompressionStream==='function', d;
+    try{ d=await telecharge(gz?'atelier.bin':'atelier-2.bin'); }catch(e){ return etat('تعذّر التحميل','تحقّقوا من الاتصال بالإنترنت، ثم حاولوا من جديد.','encore'); }
+    var clair; try{
+      var h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code)), k=await crypto.subtle.importKey('raw',h,'AES-GCM',false,['decrypt']);
+      clair=await crypto.subtle.decrypt({name:'AES-GCM',iv:d.subarray(0,12)},k,d.subarray(12));
+    }catch(e){ garde(null); return etat('هذا الرابط غير صحيح','افتحوا الرابط من الرسالة التي وصلتكم، أو ألصقوه هنا كاملًا.','code'); }
+    garde(code);
+    if(gz) clair=await new Response(new Blob([clair]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    var ici=/^(localhost|127\.0\.0\.1)$/.test(location.hostname), t=new TextDecoder().decode(clair).split('@@SITE@@').join(ici?'../Hadra_En_Ligne/':'../hadra/');
+    document.open(); document.write(t); document.close();
+  }
+  var a=trouve(location.hash);
+  if(a) try{ history.replaceState(null,'',location.pathname+location.search+(a.suite?'#'+a.suite:'')); }catch(e){}
+  var code=a?a.code:lit();
+  dit('f').addEventListener('submit',function(e){ e.preventDefault(); var x=trouve(dit('c').value); if(x) ouvre(x.code); else etat('هذا الرابط غير كامل','انسخوا الرابط كله من الرسالة، ثم ألصقوه هنا.','code'); });
+  dit('r').addEventListener('click',function(){ ouvre(code); });
+  if(code) ouvre(code); else etat('صفحة خاصة','افتحوا الرابط من الرسالة التي وصلتكم، أو ألصقوه هنا كاملًا.','code');
+})();
+</script>
+</body>
+</html>
